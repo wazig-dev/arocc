@@ -7927,9 +7927,11 @@ pub const Result = struct {
                 const src_child = res.qt.childType(p.comp);
                 const dest_child = dest_unqual.childType(p.comp);
                 if (src_child.eql(dest_child, p.comp)) {
-                    if ((src_child.@"const" and !dest_child.@"const") or
-                        (src_child.@"volatile" and !dest_child.@"volatile") or
-                        (src_child.restrict and !dest_child.restrict))
+                    const src_quals = src_child.qualifiers(p.comp);
+                    const dest_quals = dest_child.qualifiers(p.comp);
+                    if ((src_quals.@"const" and !dest_quals.@"const") or
+                        (src_quals.@"volatile" and !dest_quals.@"volatile") or
+                        (src_quals.restrict and !dest_quals.restrict))
                     {
                         const data: struct { diag: Diagnostic, qts: [2]QualType } = switch (c) {
                             .assign => .{ .diag = .ptr_assign_discards_quals, .qts = .{ dest_qt, src_original_qt } },
@@ -9101,7 +9103,6 @@ fn unExpr(p: *Parser, eval: bool) Error!?Result {
                 try p.err(tok, .deref_incomplete_ty_ptr, .{operand.qt});
             }
 
-            operand.qt = operand.qt.unqualified();
             try operand.un(p, .deref_expr, tok);
             return operand;
         },
@@ -9688,12 +9689,19 @@ fn fieldAccessExtra(
     },
 ) Error!struct { Result, u64 } {
     for (record_ty.fields, 0..) |field, field_index| {
+        // A member of a qualified record has the same qualifiers.
+        var member_qt = field.qt;
+        if (!member_qt.isInvalid()) {
+            member_qt.@"const" = member_qt.@"const" or ctx.base_qt.@"const";
+            member_qt.@"volatile" = member_qt.@"volatile" or ctx.base_qt.@"volatile";
+        }
+
         if (field.name_tok == 0) if (field.qt.getRecord(p.comp)) |field_record_ty| {
             if (!field_record_ty.hasField(p.comp, ctx.target_name)) continue;
 
             const access: Node.MemberAccess = .{
                 .access_tok = ctx.access_tok,
-                .qt = field.qt,
+                .qt = member_qt,
                 .base = base,
                 .member_index = @intCast(field_index),
             };
@@ -9702,7 +9710,9 @@ fn fieldAccessExtra(
             else
                 .{ .member_access_expr = access });
 
-            const ret, const offset_bits = try p.fieldAccessExtra(inner, field_record_ty, false, ctx);
+            var inner_ctx = ctx.*;
+            inner_ctx.base_qt = member_qt;
+            const ret, const offset_bits = try p.fieldAccessExtra(inner, field_record_ty, false, &inner_ctx);
             return .{ ret, offset_bits + field.layout.offset_bits };
         };
         if (ctx.target_name == field.name) {
@@ -9710,7 +9720,7 @@ fn fieldAccessExtra(
 
             const access: Node.MemberAccess = .{
                 .access_tok = ctx.access_tok,
-                .qt = field.qt,
+                .qt = member_qt,
                 .base = base,
                 .member_index = @intCast(field_index),
             };
@@ -9718,7 +9728,7 @@ fn fieldAccessExtra(
                 .{ .member_access_ptr_expr = access }
             else
                 .{ .member_access_expr = access });
-            return .{ .{ .qt = field.qt, .node = result_node }, field.layout.offset_bits };
+            return .{ .{ .qt = member_qt, .node = result_node }, field.layout.offset_bits };
         }
     }
     try p.err(ctx.name_tok, .no_such_member, .{ p.tokSlice(ctx.name_tok), ctx.base_qt });
