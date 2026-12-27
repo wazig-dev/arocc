@@ -629,7 +629,7 @@ pub const QualType = packed struct(u32) {
                 if (comp.langopts.emulate != .msvc) return size;
                 switch (qt.type(comp)) {
                     .typedef => |typedef| {
-                        if (comp.type_store.requested_aligns.get(qt) == null) {
+                        if (comp.type_store.requested_aligns.get(qt.unqualified()) == null) {
                             return typedef.base.sizeofOrNull(comp);
                         }
                     },
@@ -1289,7 +1289,7 @@ pub const QualType = packed struct(u32) {
 
     pub fn requestedAlignment(qt: QualType, comp: *const Compilation) ?u32 {
         if (qt.isInvalid()) return null;
-        const own_alignment = comp.type_store.requested_aligns.get(qt);
+        const own_alignment = comp.type_store.requested_aligns.get(qt.unqualified());
         const base_alignment = switch (qt.type(comp)) {
             .typeof => |typeof| typeof.base.requestedAlignment(comp),
             .typedef => |typedef| typedef.base.requestedAlignment(comp),
@@ -2078,6 +2078,7 @@ extra: std.ArrayList(u32) = .empty,
 anon_name_arena: std.heap.ArenaAllocator.State = .{},
 /// Alignment is a decl attribute in C but since it matters for sizeof calculations
 /// it is additionally stored here.
+/// The keys are unqualified.
 requested_aligns: std.AutoHashMapUnmanaged(QualType, u32) = .empty,
 
 wchar: QualType = .invalid,
