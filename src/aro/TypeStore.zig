@@ -1128,10 +1128,27 @@ pub const QualType = packed struct(u32) {
         return qt.scalarKind(comp).isPointer();
     }
 
+    pub const Qualifiers = struct {
+        @"const": bool,
+        @"volatile": bool,
+        restrict: bool,
+    };
+
+    /// Qualifiers of an array and of its elements are the same thing, so this includes both.
+    pub fn qualifiers(qt: QualType, comp: *const Compilation) Qualifiers {
+        var res: Qualifiers = .{ .@"const" = qt.@"const", .@"volatile" = qt.@"volatile", .restrict = qt.restrict };
+        var cur = qt;
+        while (cur.get(comp, .array)) |array_ty| {
+            cur = array_ty.elem;
+            res.@"const" = res.@"const" or cur.@"const";
+            res.@"volatile" = res.@"volatile" or cur.@"volatile";
+            res.restrict = res.restrict or cur.restrict;
+        }
+        return res;
+    }
+
     pub fn eqlQualified(a_qt: QualType, b_qt: QualType, comp: *const Compilation) bool {
-        if (a_qt.@"const" != b_qt.@"const") return false;
-        if (a_qt.@"volatile" != b_qt.@"volatile") return false;
-        if (a_qt.restrict != b_qt.restrict) return false;
+        if (!std.meta.eql(a_qt.qualifiers(comp), b_qt.qualifiers(comp))) return false;
 
         return a_qt.eql(b_qt, comp);
     }
