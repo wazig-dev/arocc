@@ -2,6 +2,10 @@
 
 # Aro
 
+> This is the version of [Aro](https://github.com/Vexu/arocc) that [wazig-dev/translate-c](https://github.com/wazig-dev/translate-c) uses. `main` is for Zig 0.17.x. It contains the `zig-0.17.x` branch of [ziglang/arocc](https://codeberg.org/ziglang/arocc) and extra fixes. Report problems with it [here](https://github.com/wazig-dev/arocc/issues).
+>
+> Squash and merge fixes. Merges from upstream need a merge commit, never squash, so that Git knows what was already merged. Nothing is synchronized automatically.
+
 A C compiler with the goal of providing fast compilation and low memory usage with good diagnostics.
 
 The project intends to support standard C and all common extensions:
